@@ -145,6 +145,13 @@
     display: flex; justify-content: space-between; align-items: baseline;
   }
   .casino-name .cnet { font-size: 13px; }
+  .casino-toggle { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .casino-sign {
+    display: inline-block; width: 22px; height: 22px; line-height: 20px; margin-right: 10px;
+    text-align: center; border: 1px solid var(--gold); border-radius: 50%; color: var(--gold);
+    font-family: 'IBM Plex Mono', monospace; font-size: 15px;
+  }
+  .casino-count { margin-left: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); }
 
   .ticket {
     position: relative; background: var(--panel-2); border: 1px solid var(--line); border-top: none;
@@ -1129,17 +1136,44 @@ function renderList() {
         </div>
       `;
     }).join('');
+    const isCollapsed = collapsedCasinos.has(casino);
     return `
       <div class="casino-group">
-        <div class="casino-name">
-          <span>${escapeHtml(casino)}</span>
+        <div class="casino-name casino-toggle" role="button" tabindex="0" aria-expanded="${!isCollapsed}" data-casino="${escapeHtml(casino)}">
+          <span><span class="casino-sign">${isCollapsed ? '+' : '−'}</span>${escapeHtml(casino)}<span class="casino-count">${list.length}</span></span>
           <span class="cnet mono ${casinoNet >= 0 ? 'win-color' : 'loss-color'}">${money(casinoNet)}</span>
         </div>
-        ${tickets}
+        ${isCollapsed ? '' : tickets}
       </div>
     `;
   }).join('');
 }
+
+// Collapsible casino groups. The collapsed set is remembered per browser.
+let collapsedCasinos = new Set();
+try {
+  collapsedCasinos = new Set(JSON.parse(localStorage.getItem('collapsed_casinos') || '[]'));
+} catch (e) { /* storage unavailable: start expanded */ }
+
+function toggleCasino(name) {
+  if (collapsedCasinos.has(name)) collapsedCasinos.delete(name);
+  else collapsedCasinos.add(name);
+  try { localStorage.setItem('collapsed_casinos', JSON.stringify([...collapsedCasinos])); } catch (e) {}
+  renderList();
+}
+
+(function wireCasinoToggles() {
+  const container = document.getElementById('sessionsContainer');
+  container.addEventListener('click', (e) => {
+    const header = e.target.closest('.casino-toggle');
+    if (header) toggleCasino(header.dataset.casino);
+  });
+  container.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const header = e.target.closest('.casino-toggle');
+    if (header) { e.preventDefault(); toggleCasino(header.dataset.casino); }
+  });
+})();
 
 async function deleteSession(id) {
   try {
