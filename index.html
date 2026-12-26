@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TheCage — Session Ledger</title>
+<title>The Cage — Session Ledger</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.min.js"></script>
@@ -290,6 +290,17 @@
       <datalist id="gameList"></datalist>
       <div class="suggest-list" id="gameSuggestions"></div>
     </div>
+    <div class="row-2">
+      <div class="field">
+        <label>Machine ID #1 (optional)</label>
+        <input type="text" class="mono-input" id="fMachineId1" maxlength="40" placeholder="e.g. 30033" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Machine ID #2 (optional)</label>
+        <input type="text" class="mono-input" id="fMachineId2" maxlength="40" placeholder="e.g. 650114" autocomplete="off">
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:-6px 0 10px;">Look for numbers printed on the machine's topper, bezel, or card reader. Leave blank if there aren't any.</div>
     <div class="row-2">
       <div class="field">
         <label>Buy-in ($)</label>
@@ -1100,6 +1111,7 @@ function renderList() {
           <div class="ticket-top">
             <div>
               <div class="ticket-game">${escapeHtml(s.game || 'Unspecified machine')}</div>
+              ${(s.machine_id_1 || s.machine_id_2) ? `<div class="ticket-date mono">Machine ${[s.machine_id_1, s.machine_id_2].filter(Boolean).map(escapeHtml).join(' · ')}</div>` : ''}
               <div class="ticket-date">${fmtDate(s.played_date)}</div>
             </div>
             <div class="ticket-net ${net >= 0 ? 'win-color' : 'loss-color'}">${money(net)}</div>
@@ -1165,6 +1177,8 @@ function openEditForm(sessionId) {
   document.getElementById('saveSession').textContent = 'Save Changes';
   document.getElementById('fCasino').value = s.casino;
   document.getElementById('fGame').value = s.game || '';
+  document.getElementById('fMachineId1').value = s.machine_id_1 || '';
+  document.getElementById('fMachineId2').value = s.machine_id_2 || '';
   document.getElementById('fBuyin').value = s.buyin;
   document.getElementById('fCashout').value = s.cashout;
   document.getElementById('fDate').value = new Date(s.played_date).toISOString().slice(0, 10);
@@ -1208,6 +1222,8 @@ document.getElementById('cancelForm').addEventListener('click', () => {
 function clearForm() {
   document.getElementById('fCasino').value = '';
   document.getElementById('fGame').value = '';
+  document.getElementById('fMachineId1').value = '';
+  document.getElementById('fMachineId2').value = '';
   document.getElementById('fBuyin').value = '';
   document.getElementById('fCashout').value = '';
   document.getElementById('fNotes').value = '';
@@ -1316,6 +1332,8 @@ function renderShareCheckboxes() {
 document.getElementById('saveSession').addEventListener('click', async () => {
   const casino = document.getElementById('fCasino').value.trim();
   const game = document.getElementById('fGame').value.trim();
+  const machineId1 = document.getElementById('fMachineId1').value.trim();
+  const machineId2 = document.getElementById('fMachineId2').value.trim();
   const buyin = parseFloat(document.getElementById('fBuyin').value);
   const cashout = parseFloat(document.getElementById('fCashout').value);
   const playedDate = document.getElementById('fDate').value;
@@ -1341,7 +1359,7 @@ document.getElementById('saveSession').addEventListener('click', async () => {
     }
 
     if (editingSessionId) {
-      const body = { casino, game, buyin, cashout, playedDate, notes };
+      const body = { casino, game, machineId1, machineId2, buyin, cashout, playedDate, notes };
       if (pendingPhotoFile) body.photoUrl = uploadedPhotoUrl;
       else if (removePhotoFlag) body.photoUrl = null;
       // else: photoUrl key omitted entirely, so the backend leaves the existing photo alone
@@ -1353,7 +1371,7 @@ document.getElementById('saveSession').addEventListener('click', async () => {
       const checkedIds = Array.from(document.querySelectorAll('.share-group-cb:checked')).map(cb => cb.value);
       const session = await api('/api/sessions', {
         method: 'POST',
-        body: { casino, game, buyin, cashout, playedDate, notes, photoUrl: uploadedPhotoUrl, shareToGroupIds: checkedIds }
+        body: { casino, game, machineId1, machineId2, buyin, cashout, playedDate, notes, photoUrl: uploadedPhotoUrl, shareToGroupIds: checkedIds }
       });
       sessions.unshift(session);
     }
@@ -1576,6 +1594,7 @@ function renderFeed(sortMode) {
         <span class="brag-net mono ${Number(item.net) >= 0 ? 'win-color' : 'loss-color'}">${money(item.net)}</span>
       </div>
       <div class="brag-meta">${escapeHtml(item.casino)}${item.game ? ' · ' + escapeHtml(item.game) : ''} · ${fmtDate(item.played_date)}</div>
+      ${(item.machine_id_1 || item.machine_id_2) ? `<div class="brag-meta mono">Machine ${[item.machine_id_1, item.machine_id_2].filter(Boolean).map(escapeHtml).join(' · ')}</div>` : ''}
       ${item.photo_url ? `<img class="brag-photo" src="${escapeHtml(item.photo_url)}" onclick="window.open('${escapeHtml(item.photo_url)}', '_blank')">` : ''}
       ${currentFeedIsOwner ? `<button class="del-x" style="margin-top:6px;" onclick="deleteFeedPost('${currentFeedGroupId}', '${item.session_id}')">Remove post</button>` : ''}
     </div>
