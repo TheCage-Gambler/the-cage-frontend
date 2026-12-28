@@ -1194,7 +1194,7 @@ document.getElementById('toggleForm').addEventListener('click', () => {
   document.getElementById('saveSession').textContent = 'Save Ticket';
   const panel = document.getElementById('formPanel');
   panel.classList.add('open');
-  document.getElementById('fDate').valueAsDate = new Date();
+  document.getElementById('fDate').value = localDateStr(new Date());
   renderShareCheckboxes();
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
@@ -1278,6 +1278,13 @@ function clearForm() {
   renderShareCheckboxes();
 }
 
+// YYYY-MM-DD in the viewer's local time zone. toISOString() uses UTC, which
+// flips to "tomorrow" in the evening for anyone west of Greenwich.
+function localDateStr(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 document.getElementById('pickPhotoBtn').addEventListener('click', () => {
   document.getElementById('photoFile').click();
 });
@@ -1285,6 +1292,7 @@ document.getElementById('photoFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   pendingPhotoFile = file;
+  pendingPhotoGPS = null; // don't carry GPS over from a previously picked photo
   removePhotoFlag = false;
   const preview = document.getElementById('photoPreview');
   preview.src = URL.createObjectURL(file);
@@ -1306,7 +1314,7 @@ document.getElementById('photoFile').addEventListener('change', async (e) => {
     if (exif && exif.DateTimeOriginal) {
       const d = new Date(exif.DateTimeOriginal);
       if (!isNaN(d.getTime())) {
-        document.getElementById('fDate').value = d.toISOString().slice(0, 10);
+        document.getElementById('fDate').value = localDateStr(d);
         dateNote.textContent = '📅 Taken ' + d.toLocaleDateString();
         dateNote.style.display = 'block';
       }
@@ -1336,9 +1344,21 @@ document.getElementById('photoFile').addEventListener('change', async (e) => {
       }
       locationInput.disabled = false;
       useLocBtn.style.display = 'inline-block';
+    } else {
+      showNoLocationNote();
     }
   } catch (err) {
-    // no EXIF data found — that's fine, just skip the date/location helpers
+    // no EXIF data found — fall through to the manual location field below
+    showNoLocationNote();
+  }
+
+  // Photo has no GPS (screenshot, video frame, or location stripped when shared):
+  // still show the field so the location can be typed in by hand.
+  function showNoLocationNote() {
+    locationField.style.display = 'block';
+    locationInput.value = '';
+    locationInput.placeholder = 'No location in this photo. Type it here, e.g. Circa Resort & Casino';
+    useLocBtn.style.display = 'inline-block';
   }
 });
 
